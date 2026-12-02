@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Muk Vault" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="stylesheet" href="styles.css" />
+    <title>Muk Vault</title>
+  </head>
+  <body>
+    <!-- ZERO-KNOWLEDGE PIN LOCK SCREEN -->
+    <main id="lockScreen" class="lock-screen">
+      <div class="lock-brand">
+        <img src="icons/icon-192.png" alt="Muk Post M Mark" class="lock-tile" />
+        <span class="kicker">MUK POST // ZERO-KNOWLEDGE VAULT</span>
+        <h1 class="lock-title">Unlock Muk Vault.</h1>
+        <p class="lock-sub">
+          AES-256-GCM encrypted locally on your Mac. Decrypted strictly in iPhone memory.
+        </p>
+        <div id="pinDots" class="pin-dots" aria-live="polite"></div>
+        <div id="lockError" class="lock-error"></div>
+      </div>
+
+      <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+        <div class="keypad" role="group" aria-label="PIN Keypad">
+          <button type="button" class="key-btn" data-digit="1">1</button>
+          <button type="button" class="key-btn" data-digit="2">2</button>
+          <button type="button" class="key-btn" data-digit="3">3</button>
+          <button type="button" class="key-btn" data-digit="4">4</button>
+          <button type="button" class="key-btn" data-digit="5">5</button>
+          <button type="button" class="key-btn" data-digit="6">6</button>
+          <button type="button" class="key-btn" data-digit="7">7</button>
+          <button type="button" class="key-btn" data-digit="8">8</button>
+          <button type="button" class="key-btn" data-digit="9">9</button>
+          <button type="button" class="key-btn action" id="btnClearPin">Del</button>
+          <button type="button" class="key-btn" data-digit="0">0</button>
+          <button type="button" class="key-btn unlock-cta" id="btnSubmitPin">Open</button>
+        </div>
+
+        <label class="remember-row">
+          <input type="checkbox" id="chkRememberDevice" checked />
+          <span>Remember PIN on this FaceID-locked iPhone</span>
+        </label>
+      </div>
+    </main>
+
+    <!-- UNLOCKED APP SHELL -->
+    <div id="appShell" class="app-shell hidden">
+      <header class="top-bar">
+        <div class="top-bar-inner">
+          <!-- Strict Muk Post Logo Rule: standalone MUK wordmark ONLY (no M mark beside it) -->
+          <div class="brand-lockup">
+            <img src="brand/muk-wordmark_white.png" alt="Muk Post" class="brand-wordmark" />
+            <span class="vault-tag">VAULT</span>
+          </div>
+          <div class="status-cluster">
+            <span id="syncPill" class="sync-pill">
+              <span class="sync-dot"></span>
+              <span id="syncLabel">OFFLINE CIPHER</span>
+            </span>
+            <button type="button" id="btnLockVault" class="icon-btn" title="Lock Vault">
+              LOCK
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div id="viewBody" class="view-body"></div>
+
+      <nav class="bottom-nav" aria-label="Muk Vault Sections">
+        <div class="bottom-nav-inner">
+          <button type="button" class="nav-btn active" data-tab="overview">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12l9-9 9 9M5 10v10h14V10" />
+            </svg>
+            <span>Overview</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="mukpost">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M7 9h10M7 13h6" />
+            </svg>
+            <span>Muk Post</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="wealth">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 17l6-6 4 4 8-8M14 7h7v7" />
+            </svg>
+            <span>Wealth</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="sync">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12a9 9 0 11-3-6.7M21 3v6h-6" />
+            </svg>
+            <span>Sync</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
