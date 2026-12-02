@@ -529,6 +529,8 @@ function renderOverview(s) {
       </p>
     </section>
 
+    ${buildOverviewBudgetCard(s.monthly_budget)}
+
     ${buildRunwayCard(s.cash_runway)}
 
     ${buildChartCard(s.net_worth_series)}
@@ -739,6 +741,236 @@ function renderWealth(s) {
   `;
 }
 
+function buildOverviewBudgetCard(mb) {
+  if (!mb || !mb.envelopes) return "";
+  const groc = mb.envelopes.groceries;
+  const fun = mb.envelopes.fun;
+  const mac = mb.mac_studio;
+  const covered = mb.sufficiency?.is_covered_expected;
+
+  return `
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="kicker">${(mb.month_label || "MONTHLY").toUpperCase()} // WEEKLY BUDGET</span>
+        <button type="button" id="btnJumpBudget" class="icon-btn" style="color:var(--indigo); border-color:var(--indigo);">BUDGET →</button>
+      </div>
+      <div class="sub-metrics" style="margin-top:10px;">
+        <div>
+          <div class="mini-stat-label">Groceries Left</div>
+          <div class="mini-stat-val ${groc.remaining_this_week >= 0 ? "text-up" : "text-down"}">${fmtMoney(groc.remaining_this_week)}</div>
+        </div>
+        <div>
+          <div class="mini-stat-label">Fun Left</div>
+          <div class="mini-stat-val ${fun.remaining_this_week >= 0 ? "text-indigo" : "text-down"}">${fmtMoney(fun.remaining_this_week)}</div>
+        </div>
+        <div>
+          <div class="mini-stat-label">Mac Studio Fuel</div>
+          <div class="mini-stat-val ${covered ? "text-up" : "text-warn"}">${covered ? "+" + fmtMoney(mac.monthly_fuel_expected) : "-" + fmtMoney(mb.sufficiency.work_gap_to_cover)}</div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderBudget(s) {
+  const mb = s.monthly_budget;
+  if (!mb) {
+    return `<section class="card"><span class="kicker">BUDGET PLANNER</span><p style="font-size:12px; color:var(--ink-soft); margin-top:6px;">Sync from your Mac Vault once to populate monthly budget targets.</p></section>`;
+  }
+
+  const groc = mb.envelopes.groceries;
+  const fun = mb.envelopes.fun;
+  const mac = mb.mac_studio;
+  const suff = mb.sufficiency;
+  const grocPct = groc.weekly_target > 0 ? Math.min(100, (groc.spent_this_week / groc.weekly_target) * 100) : 0;
+  const funPct = fun.weekly_target > 0 ? Math.min(100, (fun.spent_this_week / fun.weekly_target) * 100) : 0;
+
+  const fixedRows = (mb.fixed_costs?.items || [])
+    .map(
+      (b) => `
+      <div class="row-item" style="padding:7px 0;">
+        <div>
+          <div style="font-size:12px; font-weight:600; color:var(--ink);">${b.name}</div>
+          <div class="mono" style="font-size:10px; color:var(--ink-faint);">${b.entity.toUpperCase()} · ${b.frequency.toUpperCase()}</div>
+        </div>
+        <div class="mono" style="font-size:12px; font-weight:600;">${fmtMoney(b.monthly_amount)}</div>
+      </div>`
+    )
+    .join("");
+
+  const recentSpends = (mb.spend_entries || [])
+    .slice(0, 12)
+    .map(
+      (sp) => `
+      <div class="row-item" style="padding:7px 0;">
+        <div>
+          <div style="font-size:12px; font-weight:600; color:var(--ink);">${sp.description}</div>
+          <div class="mono" style="font-size:10px; color:var(--ink-faint);">${sp.date} · ${sp.bucket.toUpperCase()} · ${sp.payment_method}</div>
+        </div>
+        <div class="mono" style="font-size:12px; font-weight:600;">-${fmtMoney(sp.amount, sp.currency)}</div>
+      </div>`
+    )
+    .join("");
+
+  return `
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="kicker">${mb.month_label.toUpperCase()} // WORK &amp; MAC STUDIO</span>
+        <span class="badge ${suff.is_covered_expected ? "badge-up" : "badge-warn"}">
+          ${suff.is_covered_expected ? "MONTH COVERED" : "WORK GAP"}
+        </span>
+      </div>
+      <div class="sub-metrics" style="margin-top:10px;">
+        <div>
+          <div class="mini-stat-label">Expected Work</div>
+          <div class="mini-stat-val text-up">${fmtMoney(mb.income.expected_total)}</div>
+        </div>
+        <div>
+          <div class="mini-stat-label">Total Burn</div>
+          <div class="mini-stat-val">${fmtMoney(suff.required_monthly_expected)}</div>
+        </div>
+        <div>
+          <div class="mini-stat-label">${suff.is_covered_expected ? "Mac Surplus" : "Work Needed"}</div>
+          <div class="mini-stat-val ${suff.is_covered_expected ? "text-up" : "text-warn"}">
+            ${suff.is_covered_expected ? "+" + fmtMoney(mac.monthly_fuel_expected) : fmtMoney(suff.work_gap_to_cover)}
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; font-size:11px;">
+          <span style="color:var(--ink-soft);">Mac Studio ($7,000 Goal)</span>
+          <span class="mono" style="font-weight:700; color:var(--emerald);">${fmtMoney(mac.projected_month_end_saved)} / ${fmtMoney(mac.target_amount)} (${mac.projected_progress_pct}%)</span>
+        </div>
+        <div class="meter-track">
+          <div class="meter-fill emerald" style="width:${Math.max(2, mac.projected_progress_pct)}%"></div>
+        </div>
+        <div style="font-size:10px; color:var(--ink-faint); margin-top:4px;" class="mono">
+          Saved now: ${fmtMoney(mac.current_saved)} ${mac.estimated_goal_month ? "· ETA " + mac.estimated_goal_month : ""}
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <span class="kicker">THIS WEEK (${mb.week_window.label.toUpperCase()})</span>
+
+      <div style="margin-top:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+          <span style="font-size:13px; font-weight:600;">Groceries Left</span>
+          <span class="mono ${groc.remaining_this_week >= 0 ? "text-up" : "text-down"}" style="font-size:16px; font-weight:700;">
+            ${fmtMoney(groc.remaining_this_week)}
+          </span>
+        </div>
+        <div class="meter-track">
+          <div class="meter-fill ${groc.remaining_this_week >= 0 ? "emerald" : "warn"}" style="width:${grocPct.toFixed(1)}%"></div>
+        </div>
+        <div class="mono" style="display:flex; justify-content:space-between; font-size:10px; color:var(--ink-faint);">
+          <span>Spent ${fmtMoney(groc.spent_this_week)} of ${fmtMoney(groc.weekly_target)}/wk</span>
+          <span>Month: ${fmtMoney(groc.spent_this_month)}/${fmtMoney(groc.monthly_target)}</span>
+        </div>
+      </div>
+
+      <div style="margin-top:14px; padding-top:10px; border-top:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+          <span style="font-size:13px; font-weight:600;">Fun &amp; Dining Left</span>
+          <span class="mono ${fun.remaining_this_week >= 0 ? "text-indigo" : "text-down"}" style="font-size:16px; font-weight:700;">
+            ${fmtMoney(fun.remaining_this_week)}
+          </span>
+        </div>
+        <div class="meter-track">
+          <div class="meter-fill ${fun.remaining_this_week >= 0 ? "indigo" : "warn"}" style="width:${funPct.toFixed(1)}%"></div>
+        </div>
+        <div class="mono" style="display:flex; justify-content:space-between; font-size:10px; color:var(--ink-faint);">
+          <span>Spent ${fmtMoney(fun.spent_this_week)} of ${fmtMoney(fun.weekly_target)}/wk</span>
+          <span>Month: ${fmtMoney(fun.spent_this_month)}/${fmtMoney(fun.monthly_target)}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <span class="kicker">QUICK-LOG SPEND ${liveBaseUrl !== null ? "(LIVE)" : "(REQUIRES AWAKE MAC)"}</span>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+        <div>
+          <label class="row-sub">Amount (CAD)</label>
+          <input id="mobSpendAmt" type="number" step="0.01" placeholder="0.00" class="field-input" />
+        </div>
+        <div>
+          <label class="row-sub">Bucket</label>
+          <select id="mobSpendBucket" class="field-input">
+            <option value="groceries">Groceries</option>
+            <option value="fun">Fun &amp; Dining</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="row-sub">Merchant / Note</label>
+        <input id="mobSpendDesc" type="text" placeholder="No Frills, Coffee, etc." class="field-input" />
+      </div>
+      <button type="button" id="btnMobLogSpend" class="primary-btn" ${liveBaseUrl === null ? "disabled style='opacity:0.45'" : ""}>
+        Log Spend &amp; Update Cipher
+      </button>
+      <div id="mobSpendMsg" style="font-size:11px; color:var(--emerald); margin-top:8px;"></div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:baseline;">
+        <span class="kicker">FIXED MONTHLY BILLS</span>
+        <span class="mono" style="font-size:12px; font-weight:700;">${fmtMoney(mb.fixed_costs.total)}/mo</span>
+      </div>
+      <div class="row-list" style="margin-top:8px;">
+        ${fixedRows}
+      </div>
+    </section>
+
+    ${
+      recentSpends
+        ? `<section class="card">
+            <span class="kicker">RECENT VARIABLE SPENDS</span>
+            <div class="row-list" style="margin-top:8px;">${recentSpends}</div>
+          </section>`
+        : ""
+    }
+  `;
+}
+
+function bindBudgetActions() {
+  const btn = document.getElementById("btnMobLogSpend");
+  if (!btn || liveBaseUrl === null) return;
+  btn.addEventListener("click", async () => {
+    const amt = parseFloat(document.getElementById("mobSpendAmt").value);
+    const bucket = document.getElementById("mobSpendBucket").value;
+    const desc = document.getElementById("mobSpendDesc").value.trim() || (bucket === "groceries" ? "Groceries" : "Fun Spend");
+    const msg = document.getElementById("mobSpendMsg");
+    if (!amt || amt <= 0) return;
+    msg.textContent = "Logging spend...";
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const res = await fetch(`${liveBaseUrl}/api/budget/spends`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${bearerToken}`,
+        },
+        body: JSON.stringify({
+          date: today,
+          description: desc,
+          amount: amt,
+          currency: "CAD",
+          bucket,
+          payment_method: "RBC Visa+",
+        }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      const updatedBudget = await res.json();
+      vaultState.monthly_budget = updatedBudget;
+      renderActiveTab();
+    } catch (_) {
+      msg.textContent = "Could not reach Mac tunnel.";
+    }
+  });
+}
+
 function renderSync(s) {
   const cheqNow = (s.accounts || []).find((a) => a.name.includes("RBC Chequing"))?.projected_cash ?? 770.1;
   const visaNow = s.liabilities?.[0]?.balance ?? 2006.8;
@@ -804,6 +1036,20 @@ function renderActiveTab() {
     body.innerHTML = renderOverview(vaultState);
     attachRunwayEvents(vaultState.cash_runway);
     attachChartScrubber(vaultState.net_worth_series);
+    const jb = document.getElementById("btnJumpBudget");
+    if (jb) {
+      jb.addEventListener("click", () => {
+        activeTab = "budget";
+        document.querySelectorAll(".nav-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-tab") === "budget");
+        });
+        renderActiveTab();
+        window.scrollTo({ top: 0, behavior: "instant" });
+      });
+    }
+  } else if (activeTab === "budget") {
+    body.innerHTML = renderBudget(vaultState);
+    bindBudgetActions();
   } else if (activeTab === "mukpost") {
     body.innerHTML = renderMukPost(vaultState);
     attachMukPostEvents(vaultState);
