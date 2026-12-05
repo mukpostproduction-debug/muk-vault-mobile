@@ -314,7 +314,7 @@ function buildRunwayCard(runway) {
       </div>
 
       <div style="margin-top:8px; font-size:12px; color:var(--ink-soft); line-height:1.45;">
-        Max Safe Dec 5 Visa Pay (keeping $${floor} floor): <strong class="mono text-up">${fmtMoney(safePay)}</strong>
+        Max Safe ${runway.visa_due?.due_date ? runway.visa_due.due_date.slice(5) : "Next"} Visa Pay (keeping $${floor} floor): <strong class="mono text-up">${fmtMoney(safePay)}</strong>
       </div>
 
       <div class="chart-box">
@@ -485,10 +485,47 @@ function attachChartScrubber(series) {
 /* ---------------- TAB RENDERERS ---------------- */
 function renderOverview(s) {
   const openRec = s.studio_invoices?.open_total_cad || 0;
-  const visa = s.liabilities?.[0]?.balance || s.liabilities_total || 0;
+  const visaLiab = (s.liabilities || []).find((l) => l.kind === "credit_card" || (l.name || "").toLowerCase().includes("visa")) || s.liabilities?.[0];
+  const visa = visaLiab?.balance || 0;
+  const otherDebts = (s.liabilities || []).filter((l) => l !== visaLiab && (l.balance || 0) > 0);
+  const visaDueLabel = s.cash_runway?.visa_due?.due_date || "NEXT CYCLE";
+  const visaCapGoal = (s.goals || []).find((g) => (g.name || "").toLowerCase().includes("visa"));
+  const visaCap = visaCapGoal?.target_amount || 0;
+  const visaCapLeft = visaCap > 0 ? visaCap - visa : 0;
+  const visaCapPct = visaCap > 0 ? Math.min((visa / visaCap) * 100, 100) : 0;
   const cheq = (s.accounts || []).find((a) => a.name.includes("RBC Chequing"))?.projected_cash ?? s.cash_total;
   const covered = cheq + openRec;
-  const covPct = visa > 0 ? Math.min((covered / visa) * 100, 100) : 100;
+  const totalDebt = s.liabilities_total || visa;
+  const covPct = totalDebt > 0 ? Math.min((covered / totalDebt) * 100, 100) : 100;
+
+  const capBlock =
+    visaCap > 0
+      ? `
+      <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+          <span style="font-size:12px; color:var(--ink-soft);">Cycle Spend Cap</span>
+          <span class="mono ${visaCapLeft >= 0 ? "text-up" : "text-down"}" style="font-size:12px; font-weight:700;">
+            ${fmtMoney(visa)} / ${fmtMoney(visaCap)} (${visaCapLeft >= 0 ? fmtMoney(visaCapLeft) + " left" : fmtMoney(Math.abs(visaCapLeft)) + " over"})
+          </span>
+        </div>
+        <div class="meter-track">
+          <div class="meter-fill ${visaCapLeft >= 100 ? "emerald" : "warn"}" style="width:${visaCapPct.toFixed(1)}%"></div>
+        </div>
+      </div>`
+      : "";
+
+  const otherDebtRows = otherDebts
+    .map(
+      (d) => `
+      <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+        <div>
+          <div style="font-size:12px; font-weight:600; color:var(--ink);">${d.name}</div>
+          <div style="font-size:10px; color:var(--ink-faint);">${d.notes || "Bridge / Personal Loan"}</div>
+        </div>
+        <div class="mono text-warn" style="font-size:13px; font-weight:700;">${fmtMoney(d.balance, d.currency)}</div>
+      </div>`
+    )
+    .join("");
 
   return `
     <section class="card">
@@ -504,7 +541,7 @@ function renderOverview(s) {
           <div class="mini-stat-val text-up">${fmtMoney(s.cash_total)}</div>
         </div>
         <div>
-          <div class="mini-stat-label">Visa Debt</div>
+          <div class="mini-stat-label">Total Debt</div>
           <div class="mini-stat-val text-down">-${fmtMoney(s.liabilities_total)}</div>
         </div>
       </div>
@@ -512,21 +549,23 @@ function renderOverview(s) {
 
     <section class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span class="kicker">NEXT UP // RBC VISA+ (DEC 5)</span>
-        <span class="badge ${covered >= visa ? "badge-up" : "badge-warn"}">
-          ${covered >= visa ? "COVERED W/ PIPELINE" : "WATCH BUFFER"}
+        <span class="kicker">DEBTS &amp; VISA (${visaDueLabel})</span>
+        <span class="badge ${covered >= totalDebt ? "badge-up" : "badge-warn"}">
+          ${covered >= totalDebt ? "COVERED W/ PIPELINE" : "TIGHT CAP MODE"}
         </span>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:8px;">
-        <span style="font-size:13px; color:var(--ink-soft);">Chequing + Open Milestones</span>
-        <span class="mono" style="font-size:14px; font-weight:700;">${fmtMoney(covered)} / ${fmtMoney(visa)}</span>
+        <span style="font-size:13px; color:var(--ink-soft);">Chequing + Open Milestones vs Debt</span>
+        <span class="mono" style="font-size:14px; font-weight:700;">${fmtMoney(covered)} / ${fmtMoney(totalDebt)}</span>
       </div>
       <div class="meter-track">
-        <div class="meter-fill ${covered >= visa ? "emerald" : "warn"}" style="width:${covPct.toFixed(1)}%"></div>
+        <div class="meter-fill ${covered >= totalDebt ? "emerald" : "warn"}" style="width:${covPct.toFixed(1)}%"></div>
       </div>
       <p style="font-size:11px; color:var(--ink-soft); line-height:1.45;">
         Chequing now <strong class="mono" style="color:var(--ink);">${fmtMoney(cheq)}</strong> + pending Muk Post milestones <strong class="mono" style="color:var(--ink);">${fmtMoney(openRec)}</strong>.
       </p>
+      ${capBlock}
+      ${otherDebtRows}
     </section>
 
     ${buildOverviewBudgetCard(s.monthly_budget)}
